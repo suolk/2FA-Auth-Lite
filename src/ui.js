@@ -1,7 +1,9 @@
 import { formatCode } from "./totp.js";
 import { T, DEFAULT_LANG } from "./i18n.js";
+import { groupAccountsBySite, groupMatchesHost, OTHER_GROUP_KEY } from "./sites.js";
 import {
     accounts, currentLang, editingAccountId,
+    collapsedGroups, currentTabHost, autoOpenGroupKey,
     setEditingAccountId, setIsShowingSecret, setPendingDeleteAccountId,
     viewList, viewEditor, viewHelp,
     accountListEl, langSwitch,
@@ -196,92 +198,164 @@ export function renderAccounts() {
         accountListEl.appendChild(emptyTip);
         return;
     }
+    const groups = groupAccountsBySite(accounts);
+    // 当前网页对应的网站排到最前面，其余保持原顺序
+    const isCurrent = (group) => groupMatchesHost(group.key, currentTabHost);
+    const ordered = [...groups.filter(isCurrent), ...groups.filter((g) => !isCurrent(g))];
+
     const fragment = document.createDocumentFragment();
-    for (const [index, account] of accounts.entries()) {
-        const item = document.createElement("article");
-        item.className = "account-item";
+    for (const group of ordered) {
+        const current = isCurrent(group);
+        const label = group.key === OTHER_GROUP_KEY ? t("groupOther") : group.label;
+        const collapsed = isGroupCollapsed(group.key);
+        const groupEl = document.createElement("section");
+        groupEl.className = "account-group";
+        if (collapsed) groupEl.classList.add("account-group--collapsed");
+        if (current) groupEl.classList.add("account-group--current");
 
-        const info = document.createElement("div");
-        info.className = "account-info";
+        const header = document.createElement("button");
+        header.type = "button";
+        header.className = "account-group-header";
+        header.dataset.action = "toggle-group";
+        header.dataset.group = group.key;
+        header.setAttribute("aria-expanded", String(!collapsed));
+        header.title = collapsed ? t("groupExpand") : t("groupCollapse");
 
-        const username = account.username?.trim() || "";
-        const siteName = account.siteName?.trim() || "";
+        const nameEl = document.createElement("span");
+        nameEl.className = "account-group-name";
+        nameEl.textContent = label;
+        const countEl = document.createElement("span");
+        countEl.className = "account-group-count";
+        countEl.textContent = String(group.items.length);
+        header.append(nameEl, countEl);
+        if (current) {
+            const tag = document.createElement("span");
+            tag.className = "account-group-tag";
+            tag.textContent = t("currentSite");
+            header.append(tag);
+        }
+        header.append(buildChevron());
+        groupEl.append(header);
 
-        const siteNameEl = document.createElement("span");
-        siteNameEl.className = "account-site";
-        siteNameEl.textContent = username || (!siteName ? `Account ${index + 1}` : "");
-
-        const usernameEl = document.createElement("span");
-        usernameEl.className = "account-username";
-        usernameEl.textContent = siteName;
-
-        info.append(siteNameEl, usernameEl);
-
-        const right = document.createElement("div");
-        right.className = "account-right";
-
-        const codeButton = document.createElement("button");
-        codeButton.type = "button";
-        codeButton.className = "code-btn";
-        codeButton.dataset.action = "copy";
-        codeButton.dataset.id = account.id;
-        codeButton.textContent = account.copied ? t("copied") : (account.lastCode ? formatCode(account.lastCode) : "------");
-        if (account.copied) codeButton.classList.add("code-btn--copied");
-        if (account.error) codeButton.title = account.error;
-
-        const settingsButton = document.createElement("button");
-        settingsButton.type = "button";
-        settingsButton.className = "secondary settings-btn";
-        settingsButton.dataset.action = "settings";
-        settingsButton.dataset.id = account.id;
-        settingsButton.textContent = "⚙";
-        settingsButton.setAttribute("aria-label", "Edit account");
-
-        const deleteButton = document.createElement("button");
-        deleteButton.type = "button";
-        deleteButton.className = "secondary danger settings-btn";
-        deleteButton.dataset.action = "delete";
-        deleteButton.dataset.id = account.id;
-        deleteButton.setAttribute("aria-label", "Delete account");
-
-        // Create SVG element safely
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-        svg.setAttribute("width", "15");
-        svg.setAttribute("height", "15");
-        svg.setAttribute("viewBox", "0 0 24 24");
-        svg.setAttribute("fill", "none");
-        svg.setAttribute("stroke", "currentColor");
-        svg.setAttribute("stroke-width", "2");
-        svg.setAttribute("stroke-linecap", "round");
-        svg.setAttribute("stroke-linejoin", "round");
-
-        const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-        polyline.setAttribute("points", "3 6 5 6 21 6");
-
-        const path1 = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path1.setAttribute("d", "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6");
-
-        const path2 = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path2.setAttribute("d", "M10 11v6");
-
-        const path3 = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path3.setAttribute("d", "M14 11v6");
-
-        const path4 = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path4.setAttribute("d", "M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2");
-
-        svg.append(polyline, path1, path2, path3, path4);
-        deleteButton.appendChild(svg);
-
-        const progress = document.createElement("div");
-        progress.className = "account-progress";
-
-        right.append(codeButton, settingsButton, deleteButton);
-        item.append(info, right, progress);
-        fragment.append(item);
+        if (!collapsed) {
+            for (const { account, index } of group.items) {
+                groupEl.append(buildAccountItem(account, index, label));
+            }
+        }
+        fragment.append(groupEl);
     }
     accountListEl.replaceChildren(fragment);
+}
+
+export function isGroupCollapsed(key) {
+    return collapsedGroups.has(key) && key !== autoOpenGroupKey;
+}
+
+function buildChevron() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "account-group-chevron");
+    svg.setAttribute("width", "14");
+    svg.setAttribute("height", "14");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2.5");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", "M6 9l6 6 6-6");
+    svg.append(path);
+    return svg;
+}
+
+function buildAccountItem(account, index, groupLabel) {
+    const item = document.createElement("article");
+    item.className = groupLabel ? "account-item account-item--grouped" : "account-item";
+
+    const info = document.createElement("div");
+    info.className = "account-info";
+
+    const username = account.username?.trim() || "";
+    const rawSiteName = account.siteName?.trim() || "";
+    // 在分组里，组头已经显示了网站名，账户行只在名称和组头不同时才再显示一次
+    const siteName = groupLabel && rawSiteName === groupLabel ? "" : rawSiteName;
+
+    const siteNameEl = document.createElement("span");
+    siteNameEl.className = "account-site";
+    siteNameEl.textContent = username || (!siteName ? `Account ${index + 1}` : "");
+
+    const usernameEl = document.createElement("span");
+    usernameEl.className = "account-username";
+    usernameEl.textContent = siteName;
+
+    info.append(siteNameEl);
+    if (siteName) info.append(usernameEl);
+
+    const right = document.createElement("div");
+    right.className = "account-right";
+
+    const codeButton = document.createElement("button");
+    codeButton.type = "button";
+    codeButton.className = "code-btn";
+    codeButton.dataset.action = "copy";
+    codeButton.dataset.id = account.id;
+    codeButton.textContent = account.copied ? t("copied") : (account.lastCode ? formatCode(account.lastCode) : "------");
+    if (account.copied) codeButton.classList.add("code-btn--copied");
+    if (account.error) codeButton.title = account.error;
+
+    const settingsButton = document.createElement("button");
+    settingsButton.type = "button";
+    settingsButton.className = "secondary settings-btn";
+    settingsButton.dataset.action = "settings";
+    settingsButton.dataset.id = account.id;
+    settingsButton.textContent = "⚙";
+    settingsButton.setAttribute("aria-label", "Edit account");
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "secondary danger settings-btn";
+    deleteButton.dataset.action = "delete";
+    deleteButton.dataset.id = account.id;
+    deleteButton.setAttribute("aria-label", "Delete account");
+
+    // Create SVG element safely
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    svg.setAttribute("width", "15");
+    svg.setAttribute("height", "15");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+
+    const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    polyline.setAttribute("points", "3 6 5 6 21 6");
+
+    const path1 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path1.setAttribute("d", "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6");
+
+    const path2 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path2.setAttribute("d", "M10 11v6");
+
+    const path3 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path3.setAttribute("d", "M14 11v6");
+
+    const path4 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path4.setAttribute("d", "M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2");
+
+    svg.append(polyline, path1, path2, path3, path4);
+    deleteButton.appendChild(svg);
+
+    const progress = document.createElement("div");
+    progress.className = "account-progress";
+
+    right.append(codeButton, settingsButton, deleteButton);
+    item.append(info, right, progress);
+    return item;
 }
 
 // ── Progress / Countdown ──

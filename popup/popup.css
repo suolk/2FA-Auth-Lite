@@ -193,6 +193,91 @@ button.danger:hover {
     background: #e07b39;
 }
 
+/* ── Site group ── */
+
+.account-group {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    overflow: hidden;
+}
+
+.account-group-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 6px 10px 6px 12px;
+    border-radius: 0;
+    background: var(--btn-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--btn-secondary-ink);
+    text-align: left;
+}
+
+.account-group-header:hover {
+    background: var(--btn-secondary-hover);
+}
+
+.account-group-chevron {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: var(--muted);
+    transition: transform 0.15s ease;
+}
+
+.account-group--collapsed .account-group-chevron {
+    transform: rotate(-90deg);
+}
+
+.account-group-tag {
+    flex-shrink: 0;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--white);
+    font-size: 10px;
+    line-height: 16px;
+}
+
+.account-group--current {
+    border-color: var(--accent-2);
+    box-shadow: 0 0 0 1px var(--accent-2);
+}
+
+.account-group-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.account-group-count {
+    flex-shrink: 0;
+    min-width: 16px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+}
+
+.account-item--grouped {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+}
+
+.account-item--grouped + .account-item--grouped {
+    border-top: 1px solid var(--border);
+}
+
+.account-item--grouped .account-progress {
+    border-radius: 0;
+}
+
 .account-info {
     display: flex;
     flex-direction: column;

@@ -100,3 +100,64 @@ export function lookupSiteUrl(siteName) {
     if (!siteName) return "";
     return SITE_URL_MAP[siteName.toLowerCase().trim()] ?? "";
 }
+
+export function hostOf(url) {
+    const raw = url.trim();
+    if (!raw) return "";
+    try {
+        const { hostname } = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+        return hostname.toLowerCase().replace(/^www\./, "");
+    } catch {
+        return "";
+    }
+}
+
+// 分组用的键：优先用网站地址的域名，没有地址就用网站名称（能查到映射表时也换成域名，
+// 这样 "GitHub" 不填地址和填了 github.com 的会归到一起）。都没有则返回空，不参与分组。
+export function siteGroupKey(account) {
+    const fromUrl = hostOf(account.siteUrl || "");
+    if (fromUrl) return fromUrl;
+    const siteName = (account.siteName || "").trim();
+    if (!siteName) return "";
+    return hostOf(lookupSiteUrl(siteName)) || `name:${siteName.toLowerCase()}`;
+}
+
+// 判断某个分组是不是当前网页的网站。
+// 有域名时：相同或互为子域名（accounts.google.com ↔ google.com）。
+// 只有网站名称时：名称去掉空格后等于域名里的某一段（namecheap ↔ www.namecheap.com）。
+export function groupMatchesHost(groupKey, host) {
+    if (!groupKey || !host || groupKey === OTHER_GROUP_KEY) return false;
+    if (groupKey.startsWith("name:")) {
+        const name = groupKey.slice(5).replace(/\s+/g, "");
+        return Boolean(name) && host.split(".").includes(name);
+    }
+    return host === groupKey || host.endsWith(`.${groupKey}`) || groupKey.endsWith(`.${host}`);
+}
+
+// 没填网站名称也没填地址的账户都放进这一组（不会和域名或 "name:" 键冲突）
+export const OTHER_GROUP_KEY = "*";
+
+// 按网站把账户聚在一起，组的位置取组内第一个账户的位置，组内保持原顺序；
+// "其他" 组固定放在最后。
+// 返回 [{ key, label, items: [{ account, index }] }]，index 是在 accounts 中的原始下标。
+// "其他" 组的 label 为空，由界面按语言显示。
+export function groupAccountsBySite(accounts) {
+    const byKey = new Map();
+    accounts.forEach((account, index) => {
+        const key = siteGroupKey(account) || OTHER_GROUP_KEY;
+        let group = byKey.get(key);
+        if (!group) {
+            group = { key, label: "", items: [] };
+            byKey.set(key, group);
+        }
+        group.items.push({ account, index });
+        if (!group.label) group.label = (account.siteName || "").trim();
+    });
+    const groups = [...byKey.values()];
+    for (const group of groups) {
+        if (group.label || group.key === OTHER_GROUP_KEY) continue;
+        group.label = group.key.startsWith("name:") ? group.key.slice(5) : group.key;
+    }
+    const other = byKey.get(OTHER_GROUP_KEY);
+    return other ? [...groups.filter((g) => g !== other), other] : groups;
+}

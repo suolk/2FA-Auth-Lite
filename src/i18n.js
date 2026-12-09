@@ -9,6 +9,10 @@ export const T = {
         feedbackLink: "反馈问题",
         feedbackTitle: "提交问题或建议。内容私下发送给开发者，不需要能访问 GitHub。",
         copied: "已复制",
+        groupCollapse: "收起",
+        groupExpand: "展开",
+        currentSite: "当前网站",
+        groupOther: "其他",
 
         // Editor view
         editorTitle: "账户设置",
@@ -80,6 +84,10 @@ export const T = {
         feedbackLink: "Feedback",
         feedbackTitle: "Report a bug or suggest a feature. It is sent privately to the developer; no GitHub access needed.",
         copied: "Copied",
+        groupCollapse: "Collapse",
+        groupExpand: "Expand",
+        currentSite: "This site",
+        groupOther: "Other",
 
         // Editor view
         editorTitle: "Account settings",
