@@ -4,6 +4,7 @@ import { DEFAULT_LANG } from "../src/i18n.js";
 import {
     accounts, editingAccountId, pendingDeleteAccountId, isShowingSecret, isNewAccount, currentLang,
     setAccounts, setCurrentLang, setIsShowingSecret, setIsNewAccount,
+    collapsedGroups, autoOpenGroupKey, setCollapsedGroups, setCurrentTabHost, setAutoOpenGroupKey,
     addAccountBtn, langSwitch, exportBtn, importBtn, importFileInput,
     backBtn, cancelBtn, uploadQrBtn, scanQrBtn, scanHelpBtn, helpBackBtn,
     qrFileInput, toggleSecretBtn, editSecretInput,
@@ -14,12 +15,14 @@ import {
 import {
     t, applyLang, showView,
     setEditorStatus, markCopied, openDeleteConfirm, closeDeleteConfirm,
-    renderAccounts, setProgress, showEditor, hideEditor, setListStatus,
+    renderAccounts, setProgress, showEditor, hideEditor, setListStatus, isGroupCollapsed,
 } from "../src/ui.js";
+import { hostOf, groupAccountsBySite, groupMatchesHost } from "../src/sites.js";
 import { scanQrFromFile, captureAndScanQr } from "../src/qr.js";
 
 const PERIOD_SECONDS = 30;
 const STORAGE_LANG_KEY = "lang";
+const STORAGE_COLLAPSED_KEY = "collapsedGroups";
 
 // ── Refresh ──
 
@@ -227,6 +230,26 @@ async function importAccountsFromFile(file) {
     }
 }
 
+// ── Groups ──
+
+async function toggleGroup(key) {
+    const collapse = !isGroupCollapsed(key);
+    if (key === autoOpenGroupKey) setAutoOpenGroupKey("");
+    if (collapse) collapsedGroups.add(key); else collapsedGroups.delete(key);
+    renderAccounts();
+    await chrome.storage.local.set({ [STORAGE_COLLAPSED_KEY]: [...collapsedGroups] });
+}
+
+// activeTab 权限：用户点开弹窗时可以读到当前标签页的地址，不需要额外权限
+async function detectCurrentTabHost() {
+    try {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        return /^https?:/i.test(tab?.url || "") ? hostOf(tab.url) : "";
+    } catch {
+        return "";
+    }
+}
+
 // ── Events ──
 
 accountListEl.addEventListener("click", (event) => {
@@ -235,6 +258,7 @@ accountListEl.addEventListener("click", (event) => {
     const btn = target.closest("[data-action]");
     if (!btn || !(btn instanceof HTMLElement)) return;
     const { action, id: accountId } = btn.dataset;
+    if (action === "toggle-group" && btn.dataset.group) { toggleGroup(btn.dataset.group); return; }
     if (!action || !accountId) return;
     if (action === "copy") { copyCode(accountId); return; }
     if (action === "settings") { showEditor(accountId); return; }
@@ -289,8 +313,14 @@ document.addEventListener("keydown", (event) => {
 
 loadAccounts().then(async (loaded) => {
     setAccounts(loaded);
-    const stored = await chrome.storage.local.get(STORAGE_LANG_KEY);
+    const stored = await chrome.storage.local.get([STORAGE_LANG_KEY, STORAGE_COLLAPSED_KEY]);
     setCurrentLang(stored[STORAGE_LANG_KEY] ?? DEFAULT_LANG);
+    const collapsed = stored[STORAGE_COLLAPSED_KEY];
+    setCollapsedGroups(new Set(Array.isArray(collapsed) ? collapsed.filter((k) => typeof k === "string") : []));
+    const host = await detectCurrentTabHost();
+    setCurrentTabHost(host);
+    const currentGroup = groupAccountsBySite(accounts).find((g) => groupMatchesHost(g.key, host));
+    setAutoOpenGroupKey(currentGroup?.key ?? "");
     await persistAccounts(accounts);
     await refreshCodes();
     applyLang();

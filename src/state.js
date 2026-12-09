@@ -15,6 +15,17 @@ export function setPendingDeleteAccountId(val) { pendingDeleteAccountId = val; }
 export function setCurrentLang(val) { currentLang = val; }
 export function setIsNewAccount(val) { isNewAccount = val; }
 
+// ── Groups ──
+// collapsedGroups 会存到 storage；autoOpenGroupKey 是本次打开时当前网页对应的组，
+// 即使之前收起过也先展开，不改存储的状态
+export let collapsedGroups = new Set();
+export let currentTabHost = "";
+export let autoOpenGroupKey = "";
+
+export function setCollapsedGroups(val) { collapsedGroups = val; }
+export function setCurrentTabHost(val) { currentTabHost = val; }
+export function setAutoOpenGroupKey(val) { autoOpenGroupKey = val; }
+
 // ── DOM: Views ──
 export const viewList = document.getElementById("viewList");
 export const viewEditor = document.getElementById("viewEditor");

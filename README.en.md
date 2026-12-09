@@ -9,6 +9,7 @@ A lightweight TOTP (Time-based One-Time Password) authenticator for two-factor a
 - **Universal**: generates 6-digit codes for GitHub, Google, Microsoft and any other service that supports TOTP
 - **Add by QR code**: upload a QR image, or scan the QR code in the current tab; the secret and site are filled in automatically
 - **One-click copy**: click a code to copy it; a progress bar shows when it refreshes
+- **Grouped by site**: accounts for the same site share a collapsible group; when you open the panel, the site of the current page is moved to the top
 - **Import / export**: export all accounts to a JSON file, or batch-import from one (duplicate secrets are skipped)
 - **Chinese / English**: switch the interface language from the top-right corner
 - **Private**: the extension itself connects to no server and makes no network requests; your data stays in your own browser
@@ -89,7 +90,7 @@ A bare array of accounts `[{ "username", "secret", "siteName", "siteUrl" }]` is 
 
 - `storage`: save your accounts and language preference locally
 - `clipboardWrite`: copy codes to the clipboard
-- `activeTab`: capture the current tab when you click **Scan QR**
+- `activeTab`: capture the current tab when you click **Scan QR**; read the current tab's domain when you open the panel, to move that site to the top (the domain is only compared locally, never saved or sent)
 
 ## Storage and privacy
 
