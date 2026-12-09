@@ -25,7 +25,7 @@ body:
     id: version
     attributes:
       label: 扩展版本 / Extension version
-      placeholder: "1.0.4"
+      placeholder: "1.0.5"
   - type: checkboxes
     id: checks
     attributes:
